@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Subject Management</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+  <!-- Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">School System</a>
+      <div class="collapse navbar-collapse">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" href="index.html">Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link" href="students.html">Students</a></li>
+          <li class="nav-item"><a class="nav-link" href="teacher.html">Teachers</a></li>
+          <li class="nav-item"><a class="nav-link" href="class.html">Classes</a></li>
+          <li class="nav-item"><a class="nav-link active" href="subject.html">Subjects</a></li>
+          <li class="nav-item"><a class="nav-link" href="payment.html">Payments</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Container -->
+  <div class="container mt-4">
+    <h2 class="mb-3">Subject Management</h2>
+
+    <!-- Subject Form -->
+    <form id="subjectForm" data-entity="subjects" class="card p-4 mb-4 shadow">
+      <input type="hidden" id="subjectId" name="subjectId">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label for="subjectName" class="form-label">Subject Name</label>
+          <input type="text" id="subjectName" name="subjectName" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+          <label for="gradeLevel" class="form-label">Grade Level</label>
+          <input type="number" id="gradeLevel" name="gradeLevel" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+          <label for="teacherId" class="form-label">Teacher ID</label>
+          <input type="text" id="teacherId" name="teacherId" class="form-control" placeholder="T001" required>
+        </div>
+        <div class="col-md-12">
+          <label for="description" class="form-label">Description</label>
+          <textarea id="description" name="description" class="form-control" rows="3"></textarea>
+        </div>
+      </div>
+      <div class="mt-4">
+        <button type="submit" class="btn btn-success">Save Subject</button>
+        <button type="reset" class="btn btn-secondary">Clear</button>
+      </div>
+    </form>
+
+    <!-- Subject List -->
+    <div class="card shadow">
+      <div class="card-header bg-primary text-white"><center>Subjects List</center></div>
+      <div class="card-body">
+        <table class="table table-bordered table-striped" id="subjectTable">
+          <thead class="table-dark">
+            <tr>
+              <th>ID</th>
+              <th>Subject Name</th>
+              <th>Grade</th>
+              <th>Teacher ID</th>
+              <th>Description</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="subjectTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = 'http://localhost:5000/api';
+    let subjects = [];
+
+    async function loadSubjects() {
+      try {
+        const res = await fetch(`${API_BASE}/subjects`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        subjects = await res.json();
+        renderTable();
+      } catch (err) {
+        console.error('loadSubjects error:', err);
+        alert('Error loading subjects: ' + (err.message || err));
+      }
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("subjectTableBody");
+      tbody.innerHTML = "";
+      subjects.forEach((sub) => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${sub.subjectId}</td>
+          <td>${sub.subjectName}</td>
+          <td>${sub.gradeLevel ?? ''}</td>
+          <td>${sub.teacherId ?? ''}</td>
+          <td>${sub.description ?? ''}</td>
+          <td>
+            <button class="btn btn-sm btn-warning" onclick="editSubject('${sub.subjectId}')">Edit</button>
+            <button class="btn btn-sm btn-danger ms-2" onclick="deleteSubject('${sub.subjectId}')">Delete</button>
+          </td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+    document.getElementById("subjectForm").addEventListener("submit", async function(e) {
+      e.preventDefault();
+      const subjectIdField = document.getElementById("subjectId");
+      const subjectId = subjectIdField.value || `SUB${String(subjects.length + 1).padStart(3, "0")}`;
+      const subject = {
+        subjectId,
+        subjectName: document.getElementById("subjectName").value.trim(),
+        gradeLevel: Number(document.getElementById("gradeLevel").value) || 0,
+        teacherId: document.getElementById("teacherId").value.trim(),
+        description: document.getElementById("description").value.trim()
+      };
+
+      if (!subject.subjectName || !subject.gradeLevel || !subject.teacherId) {
+        alert("Please fill all required fields!");
+        return;
+      }
+
+      try {
+        const existing = subjects.find(s => s.subjectId === subjectId);
+        let res;
+        if (existing) {
+          res = await fetch(`${API_BASE}/subjects/${encodeURIComponent(subjectId)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(subject)
+          });
+        } else {
+          res = await fetch(`${API_BASE}/subjects`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(subject)
+          });
+        }
+        if (!res.ok) throw new Error(`Save failed ${res.status}: ${await res.text()}`);
+        this.reset();
+        subjectIdField.value = "";
+        await loadSubjects();
+      } catch (err) {
+        console.error('save subject error:', err);
+        alert('Error saving subject: ' + (err.message || err));
+      }
+    });
+
+    function editSubject(id) {
+      const sub = subjects.find(s => s.subjectId === id);
+      if (!sub) return;
+      document.getElementById("subjectId").value = sub.subjectId;
+      document.getElementById("subjectName").value = sub.subjectName;
+      document.getElementById("gradeLevel").value = sub.gradeLevel;
+      document.getElementById("teacherId").value = sub.teacherId;
+      document.getElementById("description").value = sub.description;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function deleteSubject(id) {
+      if (!confirm("Are you sure you want to delete this subject?")) return;
+      try {
+        const res = await fetch(`${API_BASE}/subjects/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error(`Delete failed ${res.status}: ${await res.text()}`);
+        await loadSubjects();
+      } catch (err) {
+        console.error('delete subject error:', err);
+        alert('Error deleting subject: ' + (err.message || err));
+      }
+    }
+
+    window.onload = loadSubjects;
+  </script>
+</body>
+</html>

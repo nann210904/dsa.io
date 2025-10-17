@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Class Management</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">School System</a>
+      <div class="collapse navbar-collapse">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" href="index.html">Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link" href="students.html">Students</a></li>
+          <li class="nav-item"><a class="nav-link" href="teacher.html">Teachers</a></li>
+          <li class="nav-item"><a class="nav-link active" href="class.html">Classes</a></li>
+          <li class="nav-item"><a class="nav-link" href="subject.html">Subjects</a></li>
+          <li class="nav-item"><a class="nav-link" href="payment.html">Payments</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container mt-4">
+    <h2 class="mb-3">Class Management</h2>
+
+    <form id="classForm" data-entity="classes" class="card p-4 mb-4 shadow">
+      <input type="hidden" id="classId" name="classId">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label for="className" class="form-label">Class Name</label>
+          <input id="className" name="className" class="form-control" required />
+        </div>
+        <div class="col-md-2">
+          <label for="gradeLevel" class="form-label">Grade Level</label>
+          <input id="gradeLevel" name="gradeLevel" type="number" class="form-control" required />
+        </div>
+        <div class="col-md-3">
+          <label for="homeroomTeacherId" class="form-label">Homeroom Teacher ID</label>
+          <input id="homeroomTeacherId" name="homeroomTeacherId" class="form-control" placeholder="T001" />
+        </div>
+        <div class="col-md-3">
+          <label for="studentCount" class="form-label">Student Count</label>
+          <input id="studentCount" name="studentCount" type="number" class="form-control" />
+        </div>
+
+        <div class="col-md-12">
+          <label for="subjects" class="form-label">Subjects (comma separated)</label>
+          <input id="subjects" name="subjects" class="form-control" placeholder="Mathematics, English, Science" />
+        </div>
+
+        <div class="col-md-12">
+          <label for="schedule" class="form-label">Schedule (one per line: Day|HH:MM-HH:MM)</label>
+          <textarea id="schedule" name="schedule" class="form-control" rows="3" placeholder="Monday|08:00-11:30"></textarea>
+          <div class="form-text">Example: Monday|08:00-11:30 (multiple lines allowed)</div>
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <button type="submit" class="btn btn-success">Save Class</button>
+        <button type="reset" class="btn btn-secondary ms-2">Clear</button>
+      </div>
+    </form>
+
+    <div class="card shadow">
+      <div class="card-header bg-primary text-white"><center>Classes List</center></div>
+      <div class="card-body">
+        <table class="table table-bordered table-striped" id="classTable">
+          <thead class="table-dark">
+            <tr>
+              <th>ID</th><th>Name</th><th>Grade</th><th>Teacher ID</th><th>Students</th><th>Subjects</th><th>Schedule</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="classTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = 'http://localhost:5000/api';
+    let classes = [];
+
+    function parseScheduleTextarea(text) {
+      return text.split('\n')
+        .map(l => l.trim())
+        .filter(Boolean)
+        .map(line => {
+          const [day, time] = line.split('|').map(s => s.trim());
+          return { day: day || '', time: time || '' };
+        });
+    }
+
+    function fmtSchedule(schedule) {
+      if (!Array.isArray(schedule)) return '';
+      return schedule.map(s => `${s.day} ${s.time}`).join('; ');
+    }
+
+    async function loadClasses() {
+      try {
+        const res = await fetch(`${API_BASE}/classes`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        classes = await res.json();
+        renderTable();
+      } catch (err) {
+        console.error('loadClasses error:', err);
+        alert('Error loading classes: ' + (err.message || err));
+      }
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('classTableBody');
+      tbody.innerHTML = '';
+      classes.forEach(c => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${c.classId ?? ''}</td>
+          <td>${c.className ?? ''}</td>
+          <td>${c.gradeLevel ?? ''}</td>
+          <td>${c.homeroomTeacherId ?? ''}</td>
+          <td>${c.studentCount ?? ''}</td>
+          <td>${(c.subjects || []).join(', ')}</td>
+          <td>${fmtSchedule(c.schedule)}</td>
+          <td>
+            <button class="btn btn-sm btn-warning" onclick="editClass('${c.classId}')">Edit</button>
+            <button class="btn btn-sm btn-danger ms-2" onclick="deleteClass('${c.classId}')">Delete</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById('classForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const idField = document.getElementById('classId');
+      const id = idField.value || `C${String(classes.length + 1).padStart(3, '0')}`;
+      const obj = {
+        classId: id,
+        className: document.getElementById('className').value.trim(),
+        gradeLevel: Number(document.getElementById('gradeLevel').value) || 0,
+        homeroomTeacherId: document.getElementById('homeroomTeacherId').value.trim() || undefined,
+        studentCount: Number(document.getElementById('studentCount').value) || 0,
+        subjects: document.getElementById('subjects').value.split(',').map(s => s.trim()).filter(Boolean),
+        schedule: parseScheduleTextarea(document.getElementById('schedule').value)
+      };
+
+      if (!obj.className || !obj.gradeLevel) {
+        alert('Class Name and Grade Level are required');
+        return;
+      }
+
+      try {
+        const exists = classes.find(x => x.classId === id);
+        let res;
+        if (exists) {
+          res = await fetch(`${API_BASE}/classes/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(obj)
+          });
+        } else {
+          res = await fetch(`${API_BASE}/classes`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(obj)
+          });
+        }
+        if (!res.ok) throw new Error(`Save failed ${res.status}: ${await res.text()}`);
+        this.reset();
+        idField.value = '';
+        await loadClasses();
+      } catch (err) {
+        console.error('save class error:', err);
+        alert('Error saving class: ' + (err.message || err));
+      }
+    });
+
+    function editClass(id) {
+      const c = classes.find(x => x.classId === id);
+      if (!c) return;
+      document.getElementById('classId').value = c.classId || '';
+      document.getElementById('className').value = c.className || '';
+      document.getElementById('gradeLevel').value = c.gradeLevel ?? '';
+      document.getElementById('homeroomTeacherId').value = c.homeroomTeacherId || '';
+      document.getElementById('studentCount').value = c.studentCount ?? '';
+      document.getElementById('subjects').value = (c.subjects || []).join(', ');
+      document.getElementById('schedule').value = (c.schedule || []).map(s => `${s.day}|${s.time}`).join('\n');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function deleteClass(id) {
+      if (!confirm('Delete this class?')) return;
+      try {
+        const res = await fetch(`${API_BASE}/classes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error(`Delete failed ${res.status}: ${await res.text()}`);
+        await loadClasses();
+      } catch (err) {
+        console.error('delete class error:', err);
+        alert('Error deleting class: ' + (err.message || err));
+      }
+    }
+
+    window.onload = loadClasses;
+  </script>
+</body>
+</html>

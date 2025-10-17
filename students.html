@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Management</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+  
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="#">School System</a>
+      <div class="collapse navbar-collapse">
+        <ul class="navbar-nav me-auto">
+          <li class="nav-item"><a class="nav-link" href="index.html">Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link active" href="students.html">Students</a></li>
+          <li class="nav-item"><a class="nav-link" href="teacher.html">Teachers</a></li>
+          <li class="nav-item"><a class="nav-link" href="class.html">Classes</a></li>
+          <li class="nav-item"><a class="nav-link" href="subject.html">Subjects</a></li>
+          <li class="nav-item"><a class="nav-link" href="payment.html">Payments</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Container -->
+  <div class="container mt-4">
+    <h2 class="mb-3">Student Management</h2>
+
+    <!-- Student Form -->
+    <form id="studentForm" class="card p-4 mb-4 shadow">
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label" for="studentId">Student ID</label>
+          <input type="text" id="studentId" class="form-control" placeholder="S001" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="firstName">First Name</label>
+          <input type="text" id="firstName" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="lastName">Last Name</label>
+          <input type="text" id="lastName" class="form-control" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="gender">Gender</label>
+          <select id="gender" class="form-select">
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="dob">Date of Birth</label>
+          <input type="date" id="dob" class="form-control">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="classId">Class ID</label>
+          <input type="text" id="classId" class="form-control" placeholder="C101">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="phone">Phone</label>
+          <input type="text" id="phone" class="form-control" placeholder="+85512345678">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="email">Email</label>
+          <input type="email" id="email" class="form-control" placeholder="student@school.edu">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label" for="address">Address</label>
+          <input type="text" id="address" class="form-control" placeholder="123 Street, City">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="guardianName">Guardian Name</label>
+          <input type="text" id="guardianName" class="form-control">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="guardianPhone">Guardian Phone</label>
+          <input type="text" id="guardianPhone" class="form-control" placeholder="+85598765432">
+        </div>
+      </div>
+      <div class="mt-4">
+        <button type="button" class="btn btn-success" onclick="addStudent()">Add</button>
+        <button type="button" class="btn btn-warning" onclick="updateStudent()">Update</button>
+        <button type="button" class="btn btn-danger" onclick="deleteStudent()">Delete</button>
+        <button type="reset" class="btn btn-secondary" onclick="resetForm()">Clear</button>
+      </div>
+    </form>
+
+    <!-- Student List -->
+    <div class="card shadow">
+      <div class="card-header bg-primary text-white"><center>Student List</center></div>
+      <div class="card-body">
+        <table class="table table-bordered table-striped">
+          <thead class="table-dark">
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Gender</th>
+              <th>DOB</th>
+              <th>Class ID</th>
+              <th>Phone</th>
+              <th>Email</th>
+              <th>Address</th>
+              <th>Guardian</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="studentTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  const API_BASE = 'http://localhost:5000/api';
+
+  async function loadStudents() {
+    try {
+      const res = await fetch(`${API_BASE}/students`);
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`HTTP ${res.status}: ${text}`);
+      }
+      students = await res.json();
+      renderStudents();
+    } catch (err) {
+      console.error('loadStudents error:', err);
+      alert('Error loading students: ' + (err.message || err));
+    }
+  }
+
+  function renderStudents() {
+    const tbody = document.getElementById('studentTableBody');
+    tbody.innerHTML = '';
+    students.forEach(s => {
+      const row = `
+        <tr>
+          <td>${s.studentId}</td>
+          <td>${s.firstName} ${s.lastName}</td>
+          <td>${s.gender}</td>
+          <td>${s.dob ? new Date(s.dob).toLocaleDateString() : ''}</td>
+          <td>${s.classId || ''}</td>
+          <td>${s.phone || ''}</td>
+          <td>${s.email || ''}</td>
+          <td>${s.address || ''}</td>
+          <td>${s.guardianName ? s.guardianName + (s.guardianPhone ? ` (${s.guardianPhone})` : '') : ''}</td>
+          <td>
+            <button class="btn btn-sm btn-warning" style="width: 58px; margin-left: 5px;" onclick="editStudent('${s.studentId}')">Edit</button>
+            <button class="btn btn-sm btn-danger" style="margin-left: 5px;" onclick="deleteStudentById('${s.studentId}')">Delete</button>
+          </td>
+        </tr>
+      `;
+      tbody.innerHTML += row;
+    });
+  }
+
+  async function addStudent() {
+    const student = getStudentFromForm();
+    try {
+      const res = await fetch(`${API_BASE}/students`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(student)
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(`Add failed ${res.status}: ${txt}`);
+      }
+      await loadStudents();
+      resetForm();
+    } catch (err) {
+      console.error('addStudent error:', err);
+      alert('Error adding student: ' + (err.message || err));
+    }
+  }
+
+  async function updateStudent() {
+    const student = getStudentFromForm();
+    if (!student.studentId) {
+      alert('Please enter a Student ID!');
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/students/${student.studentId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(student)
+      });
+      if (res.ok) {
+        loadStudents();
+        resetForm();
+      } else {
+        alert('Student not found!');
+      }
+    } catch (err) {
+      alert('Error updating student: ' + err.message);
+    }
+  }
+
+  async function deleteStudent() {
+    const id = document.getElementById('studentId').value.trim();
+    if (!id) {
+      alert('Please enter a Student ID!');
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/students/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        loadStudents();
+        resetForm();
+      } else {
+        alert('Student not found!');
+      }
+    } catch (err) {
+      alert('Error deleting student: ' + err.message);
+    }
+  }
+
+  async function deleteStudentById(id) {
+    if (confirm('Are you sure you want to delete this student?')) {
+      try {
+        await fetch(`${API_BASE}/students/${id}`, { method: 'DELETE' });
+        loadStudents();
+      } catch (err) {
+        alert('Error deleting student: ' + err.message);
+      }
+    }
+  }
+
+  function editStudent(id) {
+    const student = students.find(s => s.studentId === id);
+    if (student) {
+      document.getElementById('studentId').value = student.studentId;
+      document.getElementById('firstName').value = student.firstName;
+      document.getElementById('lastName').value = student.lastName;
+      document.getElementById('gender').value = student.gender;
+      document.getElementById('dob').value = student.dob ? new Date(student.dob).toISOString().slice(0, 10) : '';
+      document.getElementById('classId').value = student.classId || '';
+      document.getElementById('phone').value = student.phone || '';
+      document.getElementById('email').value = student.email || '';
+      document.getElementById('address').value = student.address || '';
+      document.getElementById('guardianName').value = student.guardianName || '';
+      document.getElementById('guardianPhone').value = student.guardianPhone || '';
+    }
+  }
+
+  function getStudentFromForm() {
+    return {
+      studentId: document.getElementById('studentId').value.trim(),
+      firstName: document.getElementById('firstName').value.trim(),
+      lastName: document.getElementById('lastName').value.trim(),
+      gender: document.getElementById('gender').value,
+      dob: document.getElementById('dob').value || undefined,
+      classId: document.getElementById('classId').value.trim() || undefined,
+      phone: document.getElementById('phone').value.trim() || undefined,
+      email: document.getElementById('email').value.trim() || undefined,
+      address: document.getElementById('address').value.trim() || undefined,
+      guardianName: document.getElementById('guardianName').value.trim() || undefined,
+      guardianPhone: document.getElementById('guardianPhone').value.trim() || undefined
+    };
+  }
+
+  function resetForm() {
+    document.getElementById('studentForm').reset();
+  }
+
+  window.onload = loadStudents;
+  </script>
+</body>
+</html>
